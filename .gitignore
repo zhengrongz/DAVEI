@@ -1,6 +1,7 @@
 # ── Training outputs ──────────────────────────────────────────────────────────
 output/
 tf-logs/
+data/
 
 # ── Eval results (generated at runtime, not part of the codebase) ─────────────
 eval/*/results/
