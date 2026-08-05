@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5f0">
+  <meta name="description" content="DAVEI is a probing-driven, parameter-efficient interface that injects difference-aware visual evidence into multimodal large language models.">
+  <meta name="keywords" content="DAVEI, multimodal large language models, difference perception, visual evidence injection, fine-grained visual comparison">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="DAVEI — Difference-Aware Visual Evidence Injection">
+  <meta property="og:description" content="Probing-driven injection for subtle difference perception in multimodal large language models.">
+  <meta property="og:image" content="./static/images/og.png">
+  <meta property="og:image:width" content="1731">
+  <meta property="og:image:height" content="909">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DAVEI — Difference-Aware Visual Evidence Injection">
+  <meta name="twitter:description" content="Probing-driven injection for subtle difference perception in MLLMs.">
+  <meta name="twitter:image" content="./static/images/og.png">
+
+  <title>DAVEI — Difference Perception in MLLMs</title>
+  <link rel="icon" type="image/x-icon" href="./static/images/davei.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="static/css/index.css">
+  <script defer src="static/js/fontawesome.all.min.js"></script>
+  <script defer src="static/js/index.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="scroll-progress" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <nav class="nav-shell" aria-label="Primary navigation">
+      <a class="brand" href="#top" aria-label="DAVEI home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+        <span>DAVEI</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open navigation">
+        <span></span><span></span>
+      </button>
+      <div class="nav-links" id="nav-links">
+        <a href="#overview">Overview</a>
+        <a href="#method">Method</a>
+        <a href="#results">Results</a>
+        <a href="#examples">Examples</a>
+        <a href="#citation">Citation</a>
+      </div>
+      <a class="nav-paper" href="https://arxiv.org/abs/2602.05829" target="_blank" rel="noopener">
+        Read paper <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+      </a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-orbit orbit-one" aria-hidden="true"></div>
+      <div class="hero-orbit orbit-two" aria-hidden="true"></div>
+      <div class="page-shell hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow reveal"><span></span> Multimodal difference perception</div>
+          <h1 class="reveal reveal-delay-1">Diving in Pairs:<br><em>Probing-Driven Injection</em> for Difference Perception in MLLMs</h1>
+          <p class="hero-lede reveal reveal-delay-2">
+            DAVEI gives multimodal models the visual evidence they are missing—making subtle changes easier to perceive, verify, and act on.
+          </p>
+
+          <div class="authors reveal reveal-delay-3" aria-label="Authors">
+            <a href="https://zhengrongz.github.io/" target="_blank" rel="noopener">Yudi Shi<sup>1,2</sup></a>
+            <a href="https://dszdsz.cn/" target="_blank" rel="noopener">Shangzhe Di<sup>1</sup></a>
+            <span>Jiayin Cai<sup>2</sup></span>
+            <a href="https://weidixie.github.io" target="_blank" rel="noopener">Weidi Xie<sup>1</sup></a>
+          </div>
+          <p class="affiliations reveal reveal-delay-3"><sup>1</sup> Shanghai Jiao Tong University &nbsp;·&nbsp; <sup>2</sup> Xiaohongshu Inc.</p>
+
+          <div class="hero-actions reveal reveal-delay-3">
+            <a class="button button-primary" href="https://arxiv.org/abs/2602.05829" target="_blank" rel="noopener">
+              <i class="fas fa-file-pdf" aria-hidden="true"></i> Paper
+            </a>
+            <a class="button button-secondary" href="https://github.com/zhengrongz/Weaver" target="_blank" rel="noopener">
+              <i class="fab fa-github" aria-hidden="true"></i> Code
+            </a>
+            <a class="button button-ghost" href="https://arxiv.org/abs/2602.05829" target="_blank" rel="noopener">
+              <i class="ai ai-arxiv" aria-hidden="true"></i> arXiv
+            </a>
+          </div>
+        </div>
+
+        <aside class="hero-insight reveal reveal-delay-2" aria-label="Core idea">
+          <div class="insight-label">The core idea</div>
+          <div class="pair-visual" aria-hidden="true">
+            <div class="mini-image">
+              <span class="shelf shelf-a"></span><span class="shelf shelf-b"></span><span class="shelf shelf-c"></span>
+              <span class="book book-a"></span><span class="book book-b"></span><span class="book book-c"></span><span class="book book-d"></span>
+            </div>
+            <div class="difference-line"><span>Δ</span></div>
+            <div class="mini-image altered">
+              <span class="shelf shelf-a"></span><span class="shelf shelf-b"></span><span class="shelf shelf-c"></span>
+              <span class="book book-a"></span><span class="book book-b"></span><span class="book book-c"></span><span class="book book-d"></span>
+              <span class="change-marker"></span>
+            </div>
+          </div>
+          <p>Instead of asking a language model to reason harder about weak visual features, DAVEI injects <strong>probe-selected auxiliary evidence</strong> directly into its visual token stream.</p>
+          <div class="evidence-flow">
+            <span>Native semantics</span><i class="fas fa-plus" aria-hidden="true"></i><span>Auxiliary evidence</span><i class="fas fa-arrow-right" aria-hidden="true"></i><b>Better decisions</b>
+          </div>
+        </aside>
+      </div>
+
+      <div class="page-shell metrics" aria-label="Key results">
+        <article><strong>+11.8</strong><span>FGVQA<br>improvement</span></article>
+        <article><strong>+7.0</strong><span>VLM-SubtleBench<br>improvement</span></article>
+        <article><strong>21M</strong><span>trainable projector<br>parameters</span></article>
+        <article><strong>3</strong><span>downstream<br>task families</span></article>
+      </div>
+    </section>
+
+    <section class="section" id="overview">
+      <div class="page-shell">
+        <div class="section-heading split-heading">
+          <div>
+            <p class="section-kicker">01 · Overview</p>
+            <h2>See the difference.<br><span>Then make it useful.</span></h2>
+          </div>
+          <div class="abstract-copy">
+            <p class="lead">Strong visual understanding does not guarantee reliable difference perception.</p>
+            <p>We introduce a controlled probing framework that measures the strength, coverage, and spatial accessibility of pairwise difference information across frozen visual representations. The probe identifies V-JEPA-2.1 as the strongest and most consistent representation tested.</p>
+            <p>DAVEI then projects and interleaves this probing-selected evidence with an MLLM’s native visual tokens. The interface is parameter-efficient, encoder-flexible, and preserves Qwen’s native single-image pathway.</p>
+          </div>
+        </div>
+
+        <figure class="feature-figure teaser-figure">
+          <div class="figure-topline">
+            <span>From missed detail to grounded answer</span>
+            <span class="figure-index">A / Overview</span>
+          </div>
+          <img src="./static/images/teaser.png" alt="DAVEI overview showing a subtle book swap, evidence injection, and three downstream applications">
+          <figcaption>DAVEI exposes subtle differences that are difficult to recover from native MLLM features and turns them into evidence for comparison, verification, and selection.</figcaption>
+        </figure>
+
+        <div class="application-grid" aria-label="Applications">
+          <article>
+            <div class="application-icon"><i class="fas fa-search" aria-hidden="true"></i></div>
+            <p class="application-number">01</p>
+            <h3>Fine-grained comparison</h3>
+            <p>Find small object, attribute, count, and spatial changes across paired images.</p>
+          </article>
+          <article>
+            <div class="application-icon"><i class="fas fa-edit" aria-hidden="true"></i></div>
+            <p class="application-number">02</p>
+            <h3>Image-edit verification</h3>
+            <p>Rank candidate edits by how faithfully they execute the requested visual change.</p>
+          </article>
+          <article>
+            <div class="application-icon"><i class="fas fa-route" aria-hidden="true"></i></div>
+            <p class="application-number">03</p>
+            <h3>Trajectory selection</h3>
+            <p>Choose embodied trajectories whose final states match the intended instruction.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tinted" id="method">
+      <div class="page-shell">
+        <div class="section-heading method-heading">
+          <div>
+            <p class="section-kicker">02 · Method</p>
+            <h2>Two visual streams.<br><span>One stronger signal.</span></h2>
+          </div>
+          <div class="method-steps">
+            <article><span>1</span><div><strong>Probe</strong><p>Measure where pairwise difference information is accessible.</p></div></article>
+            <article><span>2</span><div><strong>Project</strong><p>Adapt auxiliary V-JEPA 2.1 features with a lightweight projector.</p></div></article>
+            <article><span>3</span><div><strong>Interleave</strong><p>Combine evidence tokens with native Qwen visual tokens.</p></div></article>
+          </div>
+        </div>
+
+        <figure class="feature-figure wide-figure">
+          <div class="figure-topline">
+            <span>DAVEI architecture</span>
+            <span class="figure-index">B / Method</span>
+          </div>
+          <div class="image-scroll" tabindex="0" aria-label="Scrollable method diagram">
+            <img src="./static/images/arch.png" alt="DAVEI architecture interleaving Qwen and projected V-JEPA visual tokens for three downstream tasks">
+          </div>
+          <figcaption>Native Qwen tokens are combined with jointly encoded V-JEPA 2.1 tokens. Snowflakes and flames denote frozen and trainable modules, respectively.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="results">
+      <div class="page-shell">
+        <div class="section-heading results-heading">
+          <div>
+            <p class="section-kicker">03 · Results</p>
+            <h2>Small projector.<br><span>Consistent gains.</span></h2>
+          </div>
+          <p>DAVEI outperforms the Qwen3.5 baseline across fine-grained comparison, image-edit ranking, and embodied trajectory selection—without retraining the full model.</p>
+        </div>
+
+        <figure class="feature-figure result-figure">
+          <div class="figure-topline">
+            <span>Main benchmark results</span>
+            <span class="figure-index">C / Results</span>
+          </div>
+          <div class="image-scroll" tabindex="0" aria-label="Scrollable results table">
+            <img src="./static/images/result.png" alt="Main results comparing DAVEI with Qwen3.5 across three downstream benchmarks">
+          </div>
+          <figcaption>DAVEI improves performance across all three evaluated task families, showing that difference perception transfers beyond comparison QA.</figcaption>
+        </figure>
+
+        <figure class="feature-figure taxonomy-figure">
+          <div class="figure-topline">
+            <span>Where the gains come from</span>
+            <span class="figure-index">D / Analysis</span>
+          </div>
+          <div class="image-scroll" tabindex="0" aria-label="Scrollable taxonomy analysis">
+            <img src="./static/images/data_vis.png" alt="Accuracy gains over Qwen3.5 by taxonomy cell on the synthetic probe and VLM-SubtleBench">
+          </div>
+          <figcaption>Accuracy gains over Qwen3.5 by taxonomy cell on the synthetic probe and VLM-SubtleBench. Colors are normalized per panel.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section section-dark" id="examples">
+      <div class="page-shell">
+        <div class="section-heading examples-heading">
+          <div>
+            <p class="section-kicker">04 · Qualitative results</p>
+            <h2>Evidence that changes<br><span>the final decision.</span></h2>
+          </div>
+          <p>Across synthetic scenes, real image edits, and embodied environments, the injected representation helps the model select the answer that is visually—not just semantically—correct.</p>
+        </div>
+        <figure class="feature-figure dark-figure">
+          <div class="figure-topline">
+            <span>Visual examples</span>
+            <span class="figure-index">E / Examples</span>
+          </div>
+          <div class="image-scroll" tabindex="0" aria-label="Scrollable qualitative examples">
+            <img src="./static/images/vis.png" alt="DAVEI qualitative results on visual comparison, image-edit verification, and embodied trajectory selection">
+          </div>
+          <figcaption>DAVEI correctly resolves subtle changes that lead the native Qwen3.5 pathway to the wrong comparison, ranking, or trajectory.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section citation-section" id="citation">
+      <div class="page-shell citation-grid">
+        <div>
+          <p class="section-kicker">05 · Citation</p>
+          <h2>Build on<br><span>DAVEI.</span></h2>
+          <p>If this work is useful in your research, please cite the paper.</p>
+        </div>
+        <div class="citation-card">
+          <div class="citation-toolbar">
+            <span>BibTeX</span>
+            <button class="copy-button" type="button" data-copy-target="bibtex"><i class="far fa-copy" aria-hidden="true"></i> <span>Copy</span></button>
+          </div>
+          <pre id="bibtex"><code>@article{shi2026davei,
+  title   = {Diving in Pairs: Probing-Driven Injection for
+             Difference Perception in MLLMs},
+  author  = {Shi, Yudi and Di, Shangzhe and Cai, Jiayin
+             and Xie, Weidi},
+  journal = {arXiv preprint arXiv:2602.05829},
+  year    = {2026}
+}</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="page-shell footer-inner">
+      <a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true"><span></span><span></span></span><span>DAVEI</span></a>
+      <p>Diving in Pairs · Difference-aware visual evidence for multimodal models.</p>
+      <div class="footer-links">
+        <a href="https://arxiv.org/abs/2602.05829" target="_blank" rel="noopener">Paper</a>
+        <a href="https://github.com/zhengrongz/Weaver" target="_blank" rel="noopener">Code</a>
+        <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank" rel="noopener">Template credit</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
