@@ -1,0 +1,59 @@
+# ── Training outputs ──────────────────────────────────────────────────────────
+output/
+tf-logs/
+
+# ── Eval results (generated at runtime, not part of the codebase) ─────────────
+eval/*/results/
+eval/*/results_gen/
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+.eggs/
+dist/
+build/
+MANIFEST
+
+# ── Jupyter ───────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ── Environments ──────────────────────────────────────────────────────────────
+.env
+.venv
+env/
+venv/
+ENV/
+
+# ── Logs & temp ───────────────────────────────────────────────────────────────
+*.log
+logs/
+tmp/
+scripts_tmp/
+
+# ── Model / data artifacts ────────────────────────────────────────────────────
+*.pt
+*.bin
+*.safetensors
+*.ckpt
+*.pth
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Misc tooling ──────────────────────────────────────────────────────────────
+.mypy_cache/
+.pytest_cache/
+.coverage
+.pdm.toml

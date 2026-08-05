@@ -1,0 +1,35 @@
+[
+    {
+        "data_path": "data/pico_train.json"
+    },
+    {
+        "data_path": "data/ssv2_train.json"
+    },
+    {
+        "data_path": "data/videoosc_train.json"
+    },
+    {
+        "data_path": "data/changeit_train.json"
+    },
+    {
+        "data_path": "data/mvtec_train.json"
+    },
+    {
+        "data_path": "data/vlm4d_train.json"
+    },
+    {
+        "data_path": "data/quality_train.json"
+    },
+    {
+        "data_path": "data/synthetic_train.json"
+    },
+    {
+        "data_path": "data/twin_train.json"
+    },
+    {
+        "data_path": "data/editreward_train.json"
+    },
+    {
+        "data_path": "data/libero_train.json"
+    }
+]
