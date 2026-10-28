@@ -705,6 +705,7 @@ def run_worker(rank: int, world_size: int, all_samples: List[dict]):
                         attention_mask=attention_mask,
                         pixel_values=batch_device.get("pixel_values"),
                         image_grid_thw=batch_device.get("image_grid_thw"),
+                        native_image_grid_thw=batch_device.get("native_image_grid_thw"),
                         pixel_values_vjepa=batch_device.get("pixel_values_vjepa"),
                         vjepa_n_images=batch_device.get("vjepa_n_images"),
                         image_group_indices=batch_device.get("image_group_indices", []),

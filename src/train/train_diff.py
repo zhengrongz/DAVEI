@@ -377,6 +377,7 @@ class DiffTrainer(QwenSFTTrainer):
 
         # Pass through DaVEI specific fields (new API + legacy API)
         for key in (
+            "native_image_grid_thw",
             "pixel_values_vjepa", "vjepa_n_images", "image_group_indices",
             "pixel_values_vjepa_A", "pixel_values_vjepa_B", "image_pair_indices",
         ):
@@ -417,9 +418,8 @@ class DiffTrainer(QwenSFTTrainer):
 
         unwrapped = self._unwrap_model()
         projector_path = os.path.join(best_dir, "projector.pt")
-        if os.path.exists(projector_path) and hasattr(unwrapped, "projector"):
-            state_dict = torch.load(projector_path, map_location="cpu")
-            unwrapped.projector.load_state_dict(state_dict, strict=False)
+        if os.path.exists(projector_path):
+            unwrapped.load_projector(best_dir)
             rank0_print(
                 f"[DiffTrainer] Loaded best projector from {projector_path}"
             )
@@ -528,18 +528,19 @@ class DiffTrainer(QwenSFTTrainer):
         import shutil as _shutil
 
         output_dir = self._get_output_dir(trial=trial)
-        os.makedirs(output_dir, exist_ok=True)
+        is_main_process = self.is_world_process_zero()
+        if is_main_process:
+            os.makedirs(output_dir, exist_ok=True)
 
         lora_enable = getattr(self.args, "lora_enable", False)
         unwrapped = self._unwrap_model()
 
         # ── Save projector ────────────────────────────────────────────────
-        if hasattr(unwrapped, "save_projector"):
-            unwrapped.save_projector(output_dir)
-        else:
-            # Fallback: save full state dict (should not happen).
+        if not hasattr(unwrapped, "save_projector"):
             super()._save_checkpoint(model, trial, metrics)
             return
+        if is_main_process:
+            unwrapped.save_projector(output_dir)
 
         # ── Save LoRA adapter weights ─────────────────────────────────────
         if lora_enable:
@@ -547,12 +548,13 @@ class DiffTrainer(QwenSFTTrainer):
             if hasattr(peft_model, "module"):
                 peft_model = peft_model.module
             lora_dir = os.path.join(output_dir, "lora_adapter")
-            os.makedirs(lora_dir, exist_ok=True)
+            if is_main_process:
+                os.makedirs(lora_dir, exist_ok=True)
             # Collect LoRA state dict (handles ZeRO-3 gathering).
             lora_state_dict = get_peft_state_maybe_zero_3(
                 peft_model.named_parameters(), self.args.lora_bias
             )
-            if self.args.local_rank in (0, -1):
+            if is_main_process:
                 _save_lora_adapter_for_qwen(
                     peft_model=peft_model,
                     lora_state_dict=lora_state_dict,
@@ -562,7 +564,8 @@ class DiffTrainer(QwenSFTTrainer):
                 rank0_print(f"[DiffTrainer] Saved LoRA adapter (Qwen3.5-compatible) to {lora_dir}")
 
         # ── Save trainer state ────────────────────────────────────────────
-        self.state.save_to_json(os.path.join(output_dir, "trainer_state.json"))
+        if is_main_process:
+            self.state.save_to_json(os.path.join(output_dir, "trainer_state.json"))
 
         # ── Best-model tracking (rank-0 only) ─────────────────────────────
         # We track the best checkpoint ourselves because the HF Trainer's
@@ -575,8 +578,8 @@ class DiffTrainer(QwenSFTTrainer):
         # metrics, so the `metrics` parameter is always None here.  We instead
         # read the latest eval metric from self.state.log_history, which is
         # populated by the Trainer before _save_checkpoint is called.
-        if self.args.local_rank in (0, -1):
-            metric_key = getattr(self.args, "metric_for_best_model", "eval_mcq_acc")
+        if is_main_process:
+            metric_key = getattr(self.args, "metric_for_best_model", None) or "eval_mcq_acc"
 
             # Pull the most recent value of metric_key from log_history.
             # log_history entries that contain the metric look like:
@@ -638,7 +641,7 @@ class DiffTrainer(QwenSFTTrainer):
                     )
 
         # ── Rotate checkpoints ────────────────────────────────────────────
-        if self.args.save_total_limit is not None and self.args.save_total_limit > 0:
+        if is_main_process and self.args.save_total_limit is not None and self.args.save_total_limit > 0:
             if hasattr(self, "_rotate_checkpoints"):
                 self._rotate_checkpoints(use_mtime=False, output_dir=self.args.output_dir)
             else:

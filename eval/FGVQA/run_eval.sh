@@ -106,4 +106,4 @@ exec env \
     IMAGE_MAX_PIXELS="${IMAGE_MAX_PIXELS}" \
     IMAGE_LOAD_WORKERS="${IMAGE_LOAD_WORKERS}" \
     SIMPLIFY_QUESTION="${SIMPLIFY_QUESTION}" \
-    python eval/fgvqa/eval_fgvqa.py
+    python eval/FGVQA/eval_fgvqa.py

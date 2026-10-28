@@ -47,6 +47,9 @@ from model.sequence_assembler import SequenceAssembler
 from model.load_model import apply_qwen_vl_monkey_patches
 
 
+AUXILIARY_MROPE_POLICY = "qwen35_aux_visual_groups_merge_scaled_v1"
+
+
 # ---------------------------------------------------------------------------
 # Registry: encoder_type → (module_class, constructor_kwargs_from_config)
 # ---------------------------------------------------------------------------
@@ -263,6 +266,7 @@ class Qwen35FusionModel(Qwen3_5ForConditionalGeneration):
             encoder_tokens_per_image=model.encoder.tokens_per_image,
             encoder_grid_h=model.encoder.grid_h,
             encoder_grid_w=model.encoder.grid_w,
+            spatial_merge_size=model.model.visual.spatial_merge_size,
         )
 
         # ── Freeze pretrained modules; keep only projector trainable ──────
@@ -311,6 +315,8 @@ class Qwen35FusionModel(Qwen3_5ForConditionalGeneration):
         attention_mask: Tensor,
         pixel_values: Optional[Tensor] = None,
         image_grid_thw: Optional[Tensor] = None,
+        native_image_grid_thw: Optional[Tensor] = None,
+        position_ids: Optional[Tensor] = None,
         pixel_values_encoder: Optional[Tensor] = None,   # (B_enc, N_max, C, H, W)
         encoder_n_images: Optional[List[int]] = None,    # actual N per encoder sample
         image_group_indices: Optional[List[Tuple[int, ...]]] = None,
@@ -344,12 +350,13 @@ class Qwen35FusionModel(Qwen3_5ForConditionalGeneration):
 
         # ── Decode phase (generate() with KV cache) ──────────────────────
         past_key_values = kwargs.get("past_key_values", None)
-        if past_key_values is not None:
+        if past_key_values is not None and past_key_values.get_seq_length() > 0:
             inputs_embeds = self.get_input_embeddings()(input_ids)
             outputs = self.model(
                 input_ids=None,
                 inputs_embeds=inputs_embeds,
                 attention_mask=attention_mask,
+                position_ids=position_ids,
                 image_grid_thw=None,
                 mm_token_type_ids=None,
                 **kwargs,
@@ -367,11 +374,16 @@ class Qwen35FusionModel(Qwen3_5ForConditionalGeneration):
         # ── Prefill phase ─────────────────────────────────────────────────
 
         # Step 1: Qwen ViT embeddings (frozen, no_grad)
-        qwen_grid_thw = self._extract_qwen_grids(image_grid_thw, len(image_group_indices))
+        if pixel_values is not None and native_image_grid_thw is None:
+            if image_group_indices:
+                raise ValueError("Auxiliary visual blocks require native_image_grid_thw")
+            native_image_grid_thw = image_grid_thw
         qwen_visual_embeds: List[Tensor] = []
-        if pixel_values is not None and qwen_grid_thw is not None:
+        if pixel_values is not None and native_image_grid_thw is not None:
             with torch.no_grad():
-                qwen_visual_embeds = self._extract_qwen_visual_embeds(pixel_values, qwen_grid_thw)
+                qwen_visual_embeds = self._extract_qwen_visual_embeds(
+                    pixel_values, native_image_grid_thw,
+                )
 
         # Step 2: Encoder forward (frozen, no_grad) → projector
         num_qwen_images = len(qwen_visual_embeds)
@@ -393,10 +405,26 @@ class Qwen35FusionModel(Qwen3_5ForConditionalGeneration):
         )
 
         # Step 4: Qwen backbone forward
+        if position_ids is None or position_ids.ndim == 2:
+            position_ids = self.model.compute_3d_position_ids(
+                input_ids=input_ids,
+                inputs_embeds=assembled["inputs_embeds"],
+                image_grid_thw=image_grid_thw,
+                attention_mask=assembled["attention_mask"],
+                past_key_values=past_key_values,
+                mm_token_type_ids=mm_token_type_ids,
+            )
+        if position_ids is not None and (
+            position_ids.ndim != 3
+            or position_ids.shape[0] not in (3, 4)
+            or position_ids.shape[-1] != input_ids.shape[-1]
+        ):
+            raise ValueError("Qwen3.5 mRoPE position_ids must have shape (3|4, B, L)")
         outputs = self.model(
             input_ids=None,
             inputs_embeds=assembled["inputs_embeds"],
             attention_mask=assembled["attention_mask"],
+            position_ids=position_ids,
             image_grid_thw=image_grid_thw,
             mm_token_type_ids=mm_token_type_ids,
             **kwargs,
@@ -487,21 +515,29 @@ class Qwen35FusionModel(Qwen3_5ForConditionalGeneration):
 
         return encoder_per_image
 
-    def _extract_qwen_grids(self, image_grid_thw, n_groups):
-        """Filter out encoder grids; return only Qwen grids."""
-        if image_grid_thw is None:
-            return None
-        enc_grid_h = self.encoder.grid_h
-        enc_grid_w = self.encoder.grid_w
-        enc_grid = torch.tensor([1, enc_grid_h, enc_grid_w], device=image_grid_thw.device)
-        mask = ~(image_grid_thw == enc_grid.unsqueeze(0)).all(dim=1)
-        qwen_grids = image_grid_thw[mask]
-        return qwen_grids if qwen_grids.shape[0] > 0 else None
-
     def _extract_qwen_visual_embeds(self, pixel_values, qwen_grid_thw):
         """Run Qwen ViT+merger; return list of (N_i, D) tensors per image."""
         image_outputs = self.get_image_features(pixel_values, qwen_grid_thw)
         return list(image_outputs.pooler_output)
+
+    def _expand_inputs_for_generation(
+        self,
+        expand_size: int = 1,
+        is_encoder_decoder: bool = False,
+        input_ids: Optional[Tensor] = None,
+        **model_kwargs,
+    ):
+        has_visual_inputs = model_kwargs.get("native_image_grid_thw") is not None
+        if expand_size > 1 and has_visual_inputs:
+            raise ValueError(
+                "Beam expansion and multiple return sequences are not supported by the fusion model"
+            )
+        return super()._expand_inputs_for_generation(
+            expand_size=expand_size,
+            is_encoder_decoder=is_encoder_decoder,
+            input_ids=input_ids,
+            **model_kwargs,
+        )
 
     # ------------------------------------------------------------------
     # Optimizer interface
@@ -528,6 +564,9 @@ class Qwen35FusionModel(Qwen3_5ForConditionalGeneration):
         payload = {
             "projector_state_dict": self.projector.state_dict(),
             "encoder_type": self.fusion_config.encoder_type,
+            "mrope_policy": AUXILIARY_MROPE_POLICY,
+            "spatial_merge_size": self.model.visual.spatial_merge_size,
+            "encoder_grid": [1, self.encoder.grid_h, self.encoder.grid_w],
             "config": {
                 "in_dim": self.fusion_config.projector_in_dim,
                 "out_dim": self.fusion_config.projector_out_dim,
@@ -543,7 +582,15 @@ class Qwen35FusionModel(Qwen3_5ForConditionalGeneration):
         from model.pair_projector import PairProjector
 
         path = os.path.join(save_dir, "projector.pt")
-        ckpt = torch.load(path, map_location="cpu")
+        ckpt = torch.load(path, map_location="cpu", weights_only=True)
+        policy = ckpt.get("mrope_policy")
+        if policy is not None and policy != AUXILIARY_MROPE_POLICY:
+            raise ValueError(f"Unsupported projector mRoPE policy: {policy}")
+        if policy is not None:
+            expected_merge = self.model.visual.spatial_merge_size
+            expected_grid = [1, self.encoder.grid_h, self.encoder.grid_w]
+            if ckpt.get("spatial_merge_size") != expected_merge or ckpt.get("encoder_grid") != expected_grid:
+                raise ValueError("Projector mRoPE geometry does not match the current model")
 
         ckpt_config = ckpt.get("config", {})
 
@@ -579,7 +626,14 @@ class Qwen35FusionModel(Qwen3_5ForConditionalGeneration):
             self.projector = self.projector.to(device)
             self.fusion_config.projector_in_dim = ckpt_in_dim
 
-        self.projector.load_state_dict(ckpt["projector_state_dict"])
+        projector_state = dict(ckpt["projector_state_dict"])
+        schedule_alpha = projector_state.pop("schedule_alpha", None)
+        self.projector.load_state_dict(projector_state)
+        if schedule_alpha is not None:
+            print(
+                f"[FusionModel] Ignored legacy schedule_alpha={schedule_alpha.item():.4f}; "
+                "the current projector has no alpha gate."
+            )
         print(f"[FusionModel] Loaded projector from {path}")
 
 

@@ -96,4 +96,4 @@ exec env \
     IMAGE_MIN_PIXELS="${IMAGE_MIN_PIXELS}" \
     IMAGE_MAX_PIXELS="${IMAGE_MAX_PIXELS}" \
     IMAGE_LOAD_WORKERS="${IMAGE_LOAD_WORKERS}" \
-    python eval/subtlebench/eval_subtlebench.py
+    python eval/SubtleBench/eval_subtlebench.py

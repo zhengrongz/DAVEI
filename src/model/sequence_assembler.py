@@ -86,6 +86,7 @@ class SequenceAssembler:
         encoder_tokens_per_image: int,
         encoder_grid_h: int,
         encoder_grid_w: int,
+        spatial_merge_size: int,
     ):
         self.embed_layer = llm_embed_layer
         self.vision_start_id = vision_start_token_id
@@ -94,6 +95,7 @@ class SequenceAssembler:
         self.encoder_tokens_per_image = encoder_tokens_per_image
         self.encoder_grid_h = encoder_grid_h
         self.encoder_grid_w = encoder_grid_w
+        self.spatial_merge_size = spatial_merge_size
 
     # ------------------------------------------------------------------
     # Public API
@@ -147,6 +149,8 @@ class SequenceAssembler:
 
         if all_visual_embeds is not None:
             image_pad_mask = (input_ids == self.image_pad_id)  # (B, L)
+            if int(image_pad_mask.sum()) != all_visual_embeds.shape[0]:
+                raise ValueError("Visual feature count does not match image placeholders")
             image_pad_mask_3d = image_pad_mask.unsqueeze(-1).expand_as(inputs_embeds)
             inputs_embeds = inputs_embeds.masked_scatter(
                 image_pad_mask_3d,
@@ -211,14 +215,19 @@ class SequenceAssembler:
     def make_encoder_grid_thw(self, n_images: int, device: torch.device) -> Tensor:
         """Return image_grid_thw entries for encoder blocks.
 
-        Each encoder block has grid [1, grid_h, grid_w].
+        Each encoder block uses Qwen's pre-merge grid
+        [1, grid_h * merge, grid_w * merge].
         Returns shape (n_images, 3) — one row per encoder block.
 
         This should be concatenated with the Qwen image_grid_thw before
         passing to compute_3d_position_ids.
         """
         row = torch.tensor(
-            [1, self.encoder_grid_h, self.encoder_grid_w],
+            [
+                1,
+                self.encoder_grid_h * self.spatial_merge_size,
+                self.encoder_grid_w * self.spatial_merge_size,
+            ],
             dtype=torch.long, device=device,
         )
         return row.unsqueeze(0).expand(n_images, -1).contiguous()
@@ -231,9 +240,8 @@ class SequenceAssembler:
     def make_vjepa_grid_thw(n_images: int, device: torch.device) -> Tensor:
         """Deprecated: use make_encoder_grid_thw() instead.
 
-        Kept for backward compatibility with eval scripts that call
-        SequenceAssembler.make_vjepa_grid_thw(). Returns [1, 24, 24] rows
-        (V-JEPA ViT-L/16 at 384px defaults).
+        Kept for backward compatibility with Qwen3.5's default merge size 2.
+        Returns [1, 48, 48] rows for 576 post-merge V-JEPA tokens.
         """
-        row = torch.tensor([1, 24, 24], dtype=torch.long, device=device)
+        row = torch.tensor([1, 48, 48], dtype=torch.long, device=device)
         return row.unsqueeze(0).expand(n_images, -1).contiguous()

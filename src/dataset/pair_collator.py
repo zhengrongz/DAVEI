@@ -22,9 +22,9 @@ inserted after each Qwen vision_end token.
 V-JEPA runs a single 2N-frame forward pass [img0,img0, img1,img1, ..., imgN-1,imgN-1]
 so every image's tokens are cross-attended with all others.
 
-The combined image_grid_thw interleaves Qwen and V-JEPA grids:
-    [qwen_grid_0, vjepa_grid_0, qwen_grid_1, vjepa_grid_1, ..., qwen_grid_{N-1}, vjepa_grid_{N-1}]
-where vjepa_grid = [1, 24, 24] (576 = 24×24).
+The combined image_grid_thw interleaves Qwen and auxiliary mRoPE grids:
+    [qwen_grid_0, aux_grid_0, qwen_grid_1, aux_grid_1, ..., qwen_grid_{N-1}, aux_grid_{N-1}]
+For V-JEPA, aux_grid = [1, 48, 48], which Qwen's merge size 2 maps to 24×24 = 576 positions.
 
 Output dict (sent to Qwen35VJEPAFusionModel.forward):
     input_ids            : (B, L)
@@ -32,7 +32,8 @@ Output dict (sent to Qwen35VJEPAFusionModel.forward):
     labels               : (B, L)
     mm_token_type_ids    : (B, L)
     pixel_values         : (total_qwen_patches, C)  — Qwen format
-    image_grid_thw       : (total_blocks, 3)         — interleaved Qwen+V-JEPA grids
+    image_grid_thw       : (total_blocks, 3)         — interleaved Qwen+aux mRoPE grids
+    native_image_grid_thw: (total_images, 3)         — raw grids used only by Qwen ViT
     pixel_values_vjepa   : (B_vjepa, N_max, 3, 384, 384) or None
                            Stacked V-JEPA tensors; samples with fewer images are
                            zero-padded to N_max along dim 1.
@@ -128,6 +129,9 @@ class PairCollator:
         self.pad_token_id = processor.tokenizer.pad_token_id
         self.encoder_tokens_per_image = encoder_tokens_per_image
         self.encoder_grid = encoder_grid if encoder_grid is not None else [1, VJEPA_GRID_H, VJEPA_GRID_W]
+        self.spatial_merge_size = processor.image_processor.merge_size
+        if len(self.encoder_grid) != 3 or torch.tensor(self.encoder_grid).prod().item() != encoder_tokens_per_image:
+            raise ValueError("Encoder grid must describe exactly encoder_tokens_per_image tokens")
 
     def __call__(self, examples: List[Dict]) -> Dict:
         """Collate a list of samples from DifferencePerceptionDataset.
@@ -147,6 +151,7 @@ class PairCollator:
         batch_mm_token_type_ids: List[Tensor] = []
         batch_pixel_values: List[Tensor] = []
         batch_image_grid_thw: List[Tensor] = []
+        batch_native_image_grid_thw: List[Tensor] = []
         batch_vjepa_imgs: List[List[Tensor]] = []   # per vjepa-sample: list of N tensors
         vjepa_n_images: List[int] = []              # actual N per vjepa sample
         image_group_indices: List[Tuple[int, ...]] = []
@@ -289,16 +294,23 @@ class PairCollator:
             # ---------------------------------------------------------------- #
             n_images = len(pil_images)
             if use_vjepa:
-                vjepa_grid_row = torch.tensor(self.encoder_grid, dtype=torch.long)  # (3,)
+                temporal, encoder_h, encoder_w = self.encoder_grid
+                auxiliary_grid_row = torch.tensor(
+                    [temporal, encoder_h * self.spatial_merge_size, encoder_w * self.spatial_merge_size],
+                    dtype=torch.long,
+                )
 
                 if qwen_grid_thw is not None:
-                    # Interleaved: [qwen_i, vjepa_i] for each image i.
                     interleaved_rows = []
                     for i in range(n_images):
-                        interleaved_rows.append(qwen_grid_thw[i])   # qwen block i
-                        interleaved_rows.append(vjepa_grid_row)      # vjepa block i
-                    combined_grid = torch.stack(interleaved_rows, dim=0)  # (2N, 3)
+                        interleaved_rows.append(qwen_grid_thw[i])
+                        interleaved_rows.append(auxiliary_grid_row)
+                    combined_grid = torch.stack(interleaved_rows, dim=0)
+                    self._validate_visual_layout(
+                        prompt_mm_token_type_ids, combined_grid,
+                    )
                     batch_image_grid_thw.append(combined_grid)
+                    batch_native_image_grid_thw.append(qwen_grid_thw)
                     batch_pixel_values.append(qwen_pixel_values)
 
                 # V-JEPA pixel values: preprocess each image
@@ -316,9 +328,12 @@ class PairCollator:
                 image_group_indices.append(group_indices)
 
             else:
-                # Single-image sample (or vjepa disabled): only Qwen grid
                 if qwen_grid_thw is not None:
+                    self._validate_visual_layout(
+                        prompt_mm_token_type_ids, qwen_grid_thw,
+                    )
                     batch_image_grid_thw.append(qwen_grid_thw)
+                    batch_native_image_grid_thw.append(qwen_grid_thw)
                     batch_pixel_values.append(qwen_pixel_values)
 
             global_qwen_block_idx += n_images
@@ -350,6 +365,7 @@ class PairCollator:
         if batch_pixel_values:
             result["pixel_values"] = torch.cat(batch_pixel_values, dim=0)
             result["image_grid_thw"] = torch.cat(batch_image_grid_thw, dim=0)
+            result["native_image_grid_thw"] = torch.cat(batch_native_image_grid_thw, dim=0)
 
         # V-JEPA pixel values: pad to N_max along dim 1 and stack.
         if batch_vjepa_imgs:
@@ -377,6 +393,32 @@ class PairCollator:
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    def _validate_visual_layout(
+        self,
+        mm_token_type_ids: torch.Tensor,
+        image_grid_thw: torch.Tensor,
+    ) -> None:
+        modality_ids = mm_token_type_ids.squeeze(0).tolist()
+        run_lengths = []
+        run_start = None
+        for index, modality in enumerate(modality_ids + [0]):
+            if modality == 1 and run_start is None:
+                run_start = index
+            elif modality != 1 and run_start is not None:
+                run_lengths.append(index - run_start)
+                run_start = None
+
+        merge = self.spatial_merge_size
+        expected_lengths = []
+        for temporal, height, width in image_grid_thw.tolist():
+            if height % merge or width % merge:
+                raise ValueError("Visual mRoPE grids must be divisible by spatial_merge_size")
+            expected_lengths.append(temporal * height * width // (merge * merge))
+        if run_lengths != expected_lengths:
+            raise ValueError(
+                f"Visual modality runs {run_lengths} do not match mRoPE grids {expected_lengths}"
+            )
 
     def _insert_vjepa_tokens(
         self,
@@ -414,9 +456,15 @@ class PairCollator:
             dtype=input_ids.dtype,
             device=input_ids.device,
         )  # (578,)
-        vjepa_block_mm = torch.zeros(
-            len(vjepa_block_ids), dtype=mm_token_type_ids.dtype, device=mm_token_type_ids.device
-        )
+        vjepa_block_mm = torch.cat([
+            torch.zeros(1, dtype=mm_token_type_ids.dtype, device=mm_token_type_ids.device),
+            torch.ones(
+                self.encoder_tokens_per_image,
+                dtype=mm_token_type_ids.dtype,
+                device=mm_token_type_ids.device,
+            ),
+            torch.zeros(1, dtype=mm_token_type_ids.dtype, device=mm_token_type_ids.device),
+        ])
 
         ids = input_ids.squeeze(0)        # (L,)
         mm  = mm_token_type_ids.squeeze(0)  # (L,)
