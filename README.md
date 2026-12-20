@@ -1,11 +1,12 @@
 # DAVEI
 Official PyTorch code of "Diving in Pairs: Probing-Driven Injection for Difference Perception in MLLMs", Arxiv.
 
-[[Project page]](https://zhengrongz.github.io/Weaver/) [[Paper]]() [[Checkpoint]]()
+[[Project page]](https://zhengrongz.github.io/DAVEI/) [[Paper]]() [[Checkpoint]](https://huggingface.co/Zhengrongzz/DAVEI)
 
 
 ## 🔥News
-* **[2026.8.5]** DAVEI is released to Arxiv! Code and checkpoint has been released!
+* **[2026.12.20]** DAVEI has been accepted to AAAI 2027!
+* **[2026.12.20]** DAVEI is released to Arxiv! Code and checkpoint has been released!
 
 
 ## Installation
