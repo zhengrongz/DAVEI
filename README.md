@@ -1,5 +1,5 @@
 # DAVEI
-Official PyTorch code of "Diving in Pairs: Probing-Driven Injection for Difference Perception in MLLMs", Arxiv.
+Official PyTorch code of "Diving in Pairs: Probing-Driven Injection for Difference Perception in MLLMs", AAAI2027.
 
 [[Project page]](https://zhengrongz.github.io/DAVEI/) [[Paper]](https://arxiv.org/abs/2612.33419) [[Checkpoint]](https://huggingface.co/Zhengrongzz/DAVEI)
 
