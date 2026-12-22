@@ -1,7 +1,7 @@
 # DAVEI
 Official PyTorch code of "Diving in Pairs: Probing-Driven Injection for Difference Perception in MLLMs", Arxiv.
 
-[[Project page]](https://zhengrongz.github.io/DAVEI/) [[Paper]]() [[Checkpoint]](https://huggingface.co/Zhengrongzz/DAVEI)
+[[Project page]](https://zhengrongz.github.io/DAVEI/) [[Paper]](https://arxiv.org/abs/2612.33419) [[Checkpoint]](https://huggingface.co/Zhengrongzz/DAVEI)
 
 
 ## 🔥News
@@ -68,9 +68,9 @@ It is noted that if you want to evaluate Libero-Plus, please refer to the ImageW
 If you find this paper useful, please consider staring this repo and citing our paper!
 ```latex
 @article{davei2026,
-  title={DAVEI},
-  author={},
-  journal={arXiv preprint},
+  title={Diving in Pairs: Probing-Driven Injection for Difference Perception in MLLMs},
+  author={Yudi Shi and Shangzhe Di and Jiayin Cai and Weidi Xie},
+  journal={arXiv preprint arXiv:2612.33419},
   year={2026}
 }
 ```
